@@ -1,0 +1,9 @@
+/build/
+/.cache/
+/.idea/
+/.vscode/
+compile_commands.json
+conan.lock
+*.pyc
+__pycache__/
+.DS_Store
