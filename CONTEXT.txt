@@ -96,4 +96,120 @@ Purpose. Low latency transport for features and predictions.
 Key tech. librdkafka or nanomsg.
 
 
-SQL Anal
+SQL Analytics
+
+Purpose. Post trade analysis and offline evaluation.
+
+Key tech. DuckDB C API, optional Postgres via libpqxx.
+
+Monitoring
+
+Purpose. Latency histograms, prediction drift, throughput.
+
+Key tech. Prometheus C++ client, spdlog.
+
+Deliverables
+Data Engineering
+
+Tick to feature C++ pipeline.
+
+Ingest binary market data by simulating NASDAQ ITCH.
+
+Compute rolling stats such as VWAP, imbalance, midprice changes.
+
+Write Arrow Tables and Parquet snapshots.
+
+Round trip latency target. Two hundred microseconds average.
+
+Data Science and ML
+
+Train microprice direction classifier that predicts up, down, or neutral within the next fifty millisecond window.
+
+Use XGBoost C API then export to ONNX then load in ONNX Runtime C++ for inference.
+
+Integrate incremental retraining every ten seconds from the most recent ticks.
+
+Serving Layer
+
+C++ gRPC service.
+
+Endpoint. ScoreTick FeatureWindow returns prediction.
+
+Batching. Up to sixty four tick windows per request.
+
+Prometheus metrics for latency, accuracy, and drift.
+
+SQL and Validation
+
+Offline analytics with DuckDB over Parquet datasets.
+
+Example query
+
+SELECT window_id,
+       SUM(predicted_up) 1.0 COUNT   AS up_ratio
+FROM predictions
+GROUP BY window_id;
+
+Compare live predictions to actual price moves with a simple P and L simulation.
+
+Expected Metrics
+
+End to end latency from tick to prediction. Under one millisecond average.
+
+Feature computation. Five million ticks per second per thread.
+
+Model scoring throughput. One hundred thousand per core per second.
+
+Online retrain. Under one second per mini batch.
+
+P and L uplift versus baseline. Plus five to ten percent simulated profit.
+
+Tools and Frameworks
+
+Data IO. Apache Arrow C++, Parquet.
+
+Messaging. librdkafka, nanomsg.
+
+ML. XGBoost C API, ONNX Runtime.
+
+Parallelism. oneTBB, OpenMP.
+
+DB and SQL. DuckDB C API, Postgres via libpqxx.
+
+Telemetry. spdlog, Prometheus C++ client.
+
+Build and test. CMake, GoogleTest, Google Benchmark.
+
+Deployment. Docker for simulation, optional Kubernetes.
+
+Innovation and Bottleneck Breakthroughs
+
+Python pipelines are too slow. Replace with C++ Arrow compute and zero copy IPC.
+
+Expensive model inference under Python GIL and over REST. Replace with native C++ ONNX Runtime.
+
+Retrain latency. Use incremental mini batch training in C++ through XGBoost updates.
+
+Network serialization overhead. Use Arrow Flight RPC or gRPC binary compression.
+
+Feature store mismatch. Use a unified columnar format with Arrow for both training and inference.
+
+Capstone Package
+
+Codebase. Modular C++ repository that includes ETL, ML, service, and SQL utilities.
+
+Report. Performance metrics, latency plots, and feature engine examples.
+
+Demo. Playback market data to live predictions via gRPC.
+
+Docs. Architecture explanation and benchmark results for CPU and optional GPU inference.
+
+Optional Extensions
+
+GPU acceleration with CUDA and TensorRT engine for ONNX model.
+
+Adaptive risk layer with online drift detection and volatility regime switching.
+
+Hardware timestamping through RDMA or NIC timestamp integration.
+
+Zero copy IPC between feed handler and model using Arrow Flight IPC or shared memory.
