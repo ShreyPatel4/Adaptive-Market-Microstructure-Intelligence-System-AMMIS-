@@ -1,0 +1,99 @@
+COTEXT OF PROJECT [SCOPE]
+
+Adaptive Market Microstructure Intelligence System
+Executive Summary
+Modern HFT stacks face two primary bottlenecks.
+Data Engineering Bottlenecks
+Tick ingestion latency. Millions of messages per second across FIX, ITCH, OUCH and proprietary feeds can overwhelm typical Python and Java pipelines.
+
+
+Feature computation lag. Real time features such as rolling spreads, imbalance, and volatility bursts require microsecond latency.
+
+
+Serialization overhead. JSON and Avro are slow for this use case and cross process copies destroy throughput.
+
+
+Model Adaptation Bottlenecks
+Traditional retraining is too slow. Gradient boosted models can take minutes or hours which is not useful in HFT.
+
+
+Inference overhead. Even milliseconds of model scoring delay can break arbitrage opportunities.
+
+
+Online learning and inference need to run close to the wire in C++.
+
+
+Project Goal
+Design and implement an ultra low latency market data feature pipeline with an adaptive ML model service end to end in C++.
+System Architecture
+┌────────────────────────────────────────────────────────┐
+│ Exchange Feeds                                        │
+│  ITCH  FIX  Proprietary Binary Streams  UDP  TCP      │
+└──────────────┬─────────────────────────────────────────┘
+               │  C++ socket  mmap
+        ┌──────▼──────┐
+        │ Ingestion   │  librdkafka  custom UDP
+        └──────┬──────┘
+               │  Arrow zero copy
+┌──────────────▼───────────────────────┐
+│ Feature Compute Engine  C++          │
+│  Rolling VWAP  Imbalance             │
+│  Order book delta  Volatility        │
+│  Arrow compute  oneTBB parallel      │
+└──────────────┬───────────────────────┘
+               │  Arrow  Parquet snapshot
+┌──────────────▼──────────────────────────────┐
+│ Online Model  XGBoost C API  ONNX Runtime   │
+│  Predict microprice direction               │
+│  Incremental retrain every 10 seconds       │
+└──────────────┬──────────────────────────────┘
+               │
+          ┌────▼────┐
+          │ gRPC    │
+          │ Scorer  │  batch tick windows  return buy sell hold  confidence
+          └─────────┘
+
+Core Components
+Feed Handler
+Purpose. Parse raw ITCH, FIX, UDP tick data from exchanges.
+
+
+Key C++ tech. Boost Asio, FlatBuffers, Arrow IPC.
+
+
+Feature Engine
+Purpose. Compute rolling VWAP, order book imbalance, short term volatility, microprice deltas.
+
+
+Key C++ tech. Arrow compute kernels, oneTBB.
+
+
+Feature Store
+Purpose. Persist low latency columnar snapshots for playback and audit.
+
+
+Key C++ tech. Apache Arrow C++, Parquet writer.
+
+
+Model Training
+Purpose. Train incremental gradient boosted classifier for microprice direction.
+
+
+Key C++ tech. XGBoost C API.
+
+
+Inference Server
+Purpose. Real time scoring for feature windows.
+
+
+Key C++ tech. ONNX Runtime C++.
+
+
+Stream Broker
+Purpose. Low latency transport for features and predictions.
+
+
+Key tech. librdkafka or nanomsg.
+
+
+SQL Anal
